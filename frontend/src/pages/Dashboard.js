@@ -15,7 +15,7 @@ const Dashboard = () => {
     <div className="dashboard-container">
       <div className="dashboard-card">
         <div className="dashboard-header">
-          <h1>🎉 Welcome to Dashboard</h1>
+          <h1> Welcome to Dashboard</h1>
           <p>You have successfully logged in</p>
         </div>
 
