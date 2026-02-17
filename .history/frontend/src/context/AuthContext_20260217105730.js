@@ -1,0 +1,98 @@
+import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+
+const AuthContext = createContext();
+
+export const AuthProvider = ({ children }) => {
+  const [user, setUser] = useState(null);
+  const [token, setToken] = useState(localStorage.getItem('authToken') || null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  // Verify token on mount
+  useEffect(() => {
+    if (token) {
+      verifyToken();
+    }
+  }, []);
+
+  const verifyToken = useCallback(async () => {
+    if (!token) return;
+    try {
+      const response = await fetch('http://localhost:5001/api/auth/verify', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setUser(data.user);
+      } else {
+        logout();
+      }
+    } catch (err) {
+      console.error('Token verification failed:', err);
+      logout();
+    }
+  }, [token]);
+
+  const login = useCallback(async (email, password) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch('http://localhost:5001/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ email, password })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Login failed');
+      }
+
+      setToken(data.token);
+      setUser(data.user);
+      localStorage.setItem('authToken', data.token);
+      return { success: true, message: 'Login successful' };
+    } catch (err) {
+      setError(err.message);
+      return { success: false, error: err.message };
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const logout = useCallback(() => {
+    setUser(null);
+    setToken(null);
+    setError(null);
+    localStorage.removeItem('authToken');
+  }, []);
+
+  const value = {
+    user,
+    token,
+    loading,
+    error,
+    login,
+    logout,
+    isAuthenticated: !!token
+  };
+
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used within AuthProvider');
+  }
+  return context;
+};
